@@ -1,0 +1,27 @@
+# Secrets : jamais versionnés
+*.jks
+*.keystore
+keystore.properties
+magasin.properties
+radiofrance.properties
+*.env
+*.pem
+*.key
+
+# Données personnelles : les empreintes de voix identifient des personnes
+voix/
+*.podnotes.json
+voix_connues.json
+
+# Modèles, environnements, sorties
+moteur/modeles/
+moteur/travail/
+.venv/
+**/__pycache__/
+build/
+.gradle/
+local.properties
+*.apk
+*.aab
+*.mp3
+*.wav
