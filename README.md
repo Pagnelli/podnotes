@@ -7,6 +7,8 @@ remarques ou propose le nom des intervenants.
 
 L'application est en français et pensée d'abord pour les émissions de débat (plusieurs invités, un animateur).
 
+**Pour l'utiliser : [mode d'emploi](MODE-D-EMPLOI.md).** Aucun serveur n'est nécessaire.
+
 ## Ce qu'elle fait
 
 - **Écoute** des podcasts par flux RSS, et des émissions de Radio France par leur API ouverte (clé à demander
@@ -58,7 +60,7 @@ Trois fichiers facultatifs, **jamais versionnés**, sont lus dans `/keystore/` a
 | `magasin.properties` | `magasin=<adresse d'un magasin d'applications privé>` | pas de vérification des mises à jour |
 
 Les modèles (diarisation, transcription, IA locale) ne sont pas dans le dépôt : l'application les télécharge à
-la demande depuis Hugging Face.
+la demande depuis Hugging Face (et depuis GitHub pour les empreintes TitaNet, publiées par sherpa-onnx).
 
 ## Moteur de calcul sur PC ou serveur
 
@@ -75,7 +77,9 @@ dossier). Les modèles attendus dans `moteur/modeles/` sont listés en tête du 
 
 ## Vie privée
 
-Rien ne quitte le téléphone tant qu'aucun serveur ni aucun fournisseur d'IA en ligne n'est réglé. Les clés
+Sans serveur ni fournisseur d'IA en ligne, vos épisodes, vos notes et vos transcriptions restent sur le téléphone.
+Seules exceptions : la dictée des notes écrites passe par la reconnaissance vocale du téléphone (souvent un service
+en ligne), et l'option « Compléter avec Wikipédia » de l'IA envoie des mots-clés à fr.wikipedia.org. Les clés
 d'API saisies dans l'application sont chiffrées dans le coffre d'Android. Les empreintes de voix identifient des
 personnes : elles restent dans l'application et dans votre dossier partagé.
 
