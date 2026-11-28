@@ -17,19 +17,34 @@ mémoire des voix et notes. Le dossier partagé (dernier chapitre) est un compl�
   | Whisper small | transcrire (trois fois plus léger, quelques fautes) | environ 375 Mo |
   | Gemma ou Qwen (facultatif) | IA sur le téléphone | 2,6 à 3,7 Go |
 
-- **Attention aux données mobiles.** Installez les modèles **en Wi-Fi**. La première note vocale et le premier
-  calcul téléchargent Whisper (environ 1 Go) s'il n'est pas déjà installé.
+- **Attention aux données mobiles.** Installez les modèles **en Wi-Fi**. Avant chaque téléchargement de modèle,
+  PodNotes affiche sa taille et vous prévient si vous n'êtes pas en Wi-Fi.
+
+## Installer
+
+1. Sur le téléphone, ouvrez la page des [Releases](https://github.com/Pagnelli/podnotes/releases).
+2. Téléchargez le fichier `.apk` de la dernière version.
+3. Ouvrez le fichier. Android demande d'autoriser l'installation depuis le navigateur : acceptez pour cette fois.
+
+Quand une nouvelle version est publiée, PodNotes la propose de lui-même. Vos données sont conservées.
 
 ## 1. Premier lancement
 
-1. Ouvrez PodNotes. Android demande l'autorisation des **notifications**, puis du **micro**.
+Un assistant de trois écrans s'ouvre.
+
+1. **Présentation** : ce que fait PodNotes, et ce qui reste sur le téléphone.
+2. **Fonctions** : choisissez **Prendre des notes seulement** ou **Notes, voix et texte de l'émission**. Cochez
+   ensuite les options voulues : personnes suivies, intelligence artificielle, dossier partagé.
+3. **Émissions et modèles** : cochez des émissions suggérées, ou passez. Si vous avez choisi la transcription,
+   choisissez Whisper turbo ou Whisper small, puis installez les modèles maintenant (en Wi-Fi) ou plus tard.
+4. Touchez **Commencer**. Android demande alors l'autorisation des **notifications**, puis du **micro**.
    - Le micro sert aux notes vocales.
    - Les notifications montrent l'avancement des calculs.
-2. L'accueil affiche trois onglets : **Abonnements**, **Personnes suivies**, **Historique**.
-3. Quelques émissions sont déjà abonnées pour l'exemple. Retirez celles qui ne vous intéressent pas avec la croix
-   (×) de leur carte.
 
-Aucun modèle n'est téléchargé au lancement.
+L'accueil affiche ensuite ses onglets : **Abonnements**, **Personnes suivies** (si cochée), **Historique**.
+
+**Changer d'avis :** ouvrez **Réglages › Écoute › Fonctions**. Une fonction décochée disparaît des écrans ; vos
+notes, textes et voix sont conservés.
 
 ## 2. Ajouter un podcast
 
@@ -49,6 +64,14 @@ Aucun modèle n'est téléchargé au lancement.
 
 **Ranger les abonnements :** appuyez longuement sur une carte de l'accueil, puis faites-la glisser.
 Une émission retirée se retrouve dans **Émissions retirées**, avec le bouton **Réactiver**.
+
+**Radio France :** ses émissions se trouvent par la recherche, comme les autres podcasts, sans rien régler.
+Une clé personnelle de l'API ouverte de Radio France, gratuite et facultative, ajoute les chaînes, les invités de
+chaque épisode (utile pour nommer les voix) et la recherche des personnes suivies sur Radio France :
+
+1. Ouvrez **Réglages › Émissions › Radio France**.
+2. Touchez **Demander une clé** et suivez la procédure de Radio France.
+3. Collez la clé, puis touchez **Enregistrer**. Elle est chiffrée dans le coffre d'Android.
 
 ## 3. Écouter
 
@@ -75,7 +98,9 @@ fin. Ces deux options sont dans **Réglages › Écoute › Lecture**.
 1. Touchez le **micro**. La lecture se met en pause.
 2. Parlez, puis touchez **Enregistrer**. L'enregistrement est conservé, puis transcrit sur le téléphone.
 
-La première note vocale télécharge Whisper si ce n'est pas déjà fait. Faites-la en Wi-Fi.
+La transcription d'une note vocale demande Whisper. S'il n'est pas installé, l'enregistrement est gardé et la note
+vous l'indique. Installez Whisper dans **Réglages › Calcul › Transcription**, en Wi-Fi, puis faites un appui long
+sur la note pour la transcrire.
 
 **Avec des écouteurs :**
 
@@ -84,8 +109,7 @@ La première note vocale télécharge Whisper si ce n'est pas déjà fait. Faite
 3. Pendant l'écoute, appuyez sur cette touche. Une voix dit « J'écoute ta remarque », puis « C'est noté ».
 4. Utilisez **Essayer maintenant** pour vérifier le réglage.
 
-Par défaut, la touche **Piste suivante** lance une note vocale. Si vous ne voulez pas de cette fonction, choisissez
-**Désactivé**.
+Par défaut, la fonction est **désactivée** : les touches des écouteurs gardent leur rôle habituel.
 
 **Retrouver ses notes :** la liste **Mes remarques** est sous le lecteur. Touchez une note pour la modifier, la
 réécouter, la transcrire à nouveau ou la supprimer.
@@ -96,7 +120,7 @@ La **diarisation** sépare les voix : qui parle, et quand. La **transcription** 
 
 1. Dans l'écran d'écoute, ouvrez la tuile **Diarisation**.
 2. Touchez **Diariser et transcrire**. La première fois, le bouton indique **Installer 1,1 Go puis diariser et
-   transcrire**.
+   transcrire** ; PodNotes demande confirmation avant de télécharger.
 3. Suivez l'avancement : décodage du MP3, chargement des modèles, diarisation, empreintes vocales, transcription.
    Le temps restant est affiché.
 4. Pour économiser l'écran pendant un long calcul, touchez **Écran de calcul**. Un appui long le quitte ; le
@@ -129,7 +153,8 @@ Une voix nommée est **mémorisée** : PodNotes la reconnaît dans les épisodes
 reconnue » avec le taux de ressemblance.
 Pour oublier une voix, ouvrez **Réglages › Calcul › Voix connues**, puis faites un appui long sur la voix.
 
-Les empreintes de voix identifient des personnes. Elles restent sur votre téléphone.
+Les empreintes de voix identifient des personnes : ce sont des données biométriques au sens du RGPD. Elles
+restent sur votre téléphone. Ne les partagez pas sans l'accord des personnes concernées.
 
 ## 7. Intelligence artificielle (facultatif)
 
@@ -151,14 +176,13 @@ Ce que l'IA fait, dans la tuile **Intelligence artificielle** de l'écran d'éco
 - **Qui parle ?** : l'IA lit ce que dit l'animateur avant chaque prise de parole et propose un nom. La
   proposition reste « à valider » : rien n'est mémorisé sans votre accord.
 
-**Avec un fournisseur en ligne**, deux réglages envoient du texte sans action de votre part :
+**Avec un fournisseur en ligne**, rien n'est envoyé sans action de votre part :
 
-- **Proposer une réponse à chaque nouvelle remarque** ;
-- **Qui parle ?**, qui se lance une fois à l'ouverture d'un épisode.
-
-Désactivez la réponse automatique dans **Réglages › IA** si vous voulez garder le contrôle des envois. Le réglage
-**Compléter avec Wikipédia** envoie des mots-clés à fr.wikipedia.org. Désactivez-le si rien ne doit sortir du
-téléphone.
+- **Proposer une réponse à chaque nouvelle remarque** est désactivé par défaut. Si vous l'activez dans
+  **Réglages › IA**, chaque nouvelle remarque envoie du texte au fournisseur.
+- **Qui parle ?** se lance de lui-même seulement avec l'IA du téléphone. Avec un fournisseur en ligne, touchez le
+  bouton.
+- **Compléter avec Wikipédia** est désactivé par défaut. Activé, il envoie des mots-clés à fr.wikipedia.org.
 
 ## 8. Suivre une personne
 
@@ -177,6 +201,9 @@ nouvelle apparition » signale chaque émission trouvée.
 
 La transcription et les remarques cochées ensemble donnent un seul texte, avec chaque remarque à sa place. Ce
 texte est prêt à être confié à une IA.
+
+**Usage privé :** les émissions appartiennent à leurs auteurs et diffuseurs. Les transcriptions, extraits et
+exports sont destinés à votre usage personnel ; leur diffusion publique peut exiger l'accord des ayants droit.
 
 ## 10. Place sur le téléphone
 
@@ -199,9 +226,13 @@ Avec un serveur à vous (un NAS, un PC toujours allumé), un dossier partagé en
 
 Réglage :
 
-1. Ouvrez **Réglages**, section **Dossier partagé**.
-2. Saisissez l'**Adresse du serveur** et la **Clé d'accès**.
-3. Touchez **Vérifier**.
+1. Cochez **Dossier partagé** dans **Réglages › Écoute › Fonctions**.
+2. Ouvrez **Réglages › Stockage**, section **Dossier partagé**.
+3. Saisissez l'**Adresse du serveur** et la **Clé d'accès**.
+4. Touchez **Vérifier**. La clé est alors enregistrée, chiffrée dans le coffre d'Android.
+
+L'envoi des MP3 vers le dossier partagé est désactivé par défaut ; activez **Envoyer aussi les MP3** si vous le
+voulez (en Wi-Fi seulement).
 
 Une fois le dossier réglé, une case **Télécharger et transcrire sur le serveur** apparaît sur chaque émission,
 et un bouton **Transcrire sur le serveur** dans l'écran d'écoute. Le format du dossier est décrit dans

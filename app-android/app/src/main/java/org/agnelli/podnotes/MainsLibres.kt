@@ -59,6 +59,17 @@ object Remarques {
         val n = Store.notes(app, guid).firstOrNull { it.id == id } ?: return
         val audio = n.audio ?: return
         val m = Modeles.asrParId(Reglages.asr(app))
+        // édition publique : jamais de téléchargement lourd déclenché par une note ; l'enregistrement est gardé
+        if (Edition.publique && !Fonctions.transcription(app)) {
+            modifier(app, guid, id) { it.etat = "erreur:transcription désactivée (Réglages › Écoute › Fonctions) ; l'enregistrement est gardé" }
+            return
+        }
+        if (Edition.publique && !Modeles.asrInstalle(app, m) && !Modeles.asrEnTelechargement(m)) {
+            modifier(app, guid, id) {
+                it.etat = "erreur:installe d'abord ${m.nom} (${Modeles.taille(m.octets)}, en Wi-Fi) dans Réglages › Calcul › Transcription ; l'enregistrement est gardé"
+            }
+            return
+        }
         if (!Modeles.asrInstalle(app, m)) {
             modifier(app, guid, id) { it.etat = "installation" }
             Modeles.telechargerAsr(app, m) { ok ->

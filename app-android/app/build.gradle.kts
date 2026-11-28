@@ -27,22 +27,28 @@ val radiofrance = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// Édition publique (dépôt GitHub Pagnelli/podnotes) : true dans la copie publique, posé par
+// publication/publier-podnotes.py. Autre nom d'application (elle s'installe à côté de celle de la maison),
+// ni magasin privé ni clé Radio France compilée, assistant au premier lancement, réglages prudents.
+val editionPublique = true
+
 android {
     namespace = "org.agnelli.podnotes"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "org.agnelli.podnotes"
+        applicationId = if (editionPublique) "org.agnelli.podnotes.libre" else "org.agnelli.podnotes"
         minSdk = 26
         targetSdk = 34
-        versionCode = 23
-        versionName = "1.7"
+        versionCode = 24
+        versionName = "1.8"
         // le téléphone est un arm64 ; les autres architectures doubleraient l'APK pour rien
         ndk { abiFilters += "arm64-v8a" }
-        // vide hors du serveur : la vérification des mises à jour est alors simplement désactivée
-        buildConfigField("String", "MAGASIN", "\"${magasin.getProperty("magasin", "")}\"")
-        // vide hors du serveur : les chaînes Radio France sont alors simplement absentes de la recherche
-        buildConfigField("String", "RADIO_FRANCE", "\"${radiofrance.getProperty("radiofrance", "")}\"")
+        buildConfigField("boolean", "EDITION_PUBLIQUE", "$editionPublique")
+        // vide hors du serveur, et toujours vide dans l'édition publique (mises à jour par les Releases GitHub)
+        buildConfigField("String", "MAGASIN", "\"${if (editionPublique) "" else magasin.getProperty("magasin", "")}\"")
+        // vide hors du serveur, et toujours vide dans l'édition publique (chacun peut saisir sa clé dans les réglages)
+        buildConfigField("String", "RADIO_FRANCE", "\"${if (editionPublique) "" else radiofrance.getProperty("radiofrance", "")}\"")
     }
 
     // bibliothèques natives compressées dans l'APK : téléchargement deux fois plus léger

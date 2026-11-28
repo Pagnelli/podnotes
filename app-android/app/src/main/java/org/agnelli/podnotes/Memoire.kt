@@ -8,7 +8,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 
 /**
- * « Mémoire » : les vidéos et podcasts rangés dans la mémoire d'le serveur (demande du 07/10/2026).
+ * « Mémoire » : les vidéos et podcasts rangés dans la mémoire du serveur (demande du 07/10/2026).
  *
  * Le serveur en fait des épisodes ordinaires : une fiche `emissions/Mémoire/<nom>.episode.json`, le son récupéré
  * tout de suite dans `memoire-sons/<nom>.mp3`, puis déplacé dans `emissions/Mémoire/<nom>.mp3` quand vient son
@@ -22,7 +22,7 @@ object Memoire {
     const val TYPE = "memoire"
     const val EMISSION = "Mémoire"
 
-    val SOURCE = Source("memoire", EMISSION, "Vidéos et podcasts de la mémoire d'le serveur", "", type = TYPE)
+    val SOURCE = Source("memoire", EMISSION, "Vidéos et podcasts de la mémoire du serveur", "", type = TYPE)
 
     /** Conférence : pas de détection de publicité, une voix compte dès qu'elle parle une minute (comme podnotes.py). */
     fun estConference(src: Source?) = src?.type == TYPE

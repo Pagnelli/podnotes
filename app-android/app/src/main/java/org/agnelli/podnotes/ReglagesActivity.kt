@@ -225,11 +225,16 @@ class ReglagesActivity : ComponentActivity() {
                     ) {
                         when (onglet) {
                             0 -> {
+                                if (Edition.publique) Section("Fonctions", Icons.Rounded.Tune) { FonctionsChoisies() }
                                 Section("Tes remarques", Icons.Rounded.Person) { Donneur() }
                                 Section("Lecture", Icons.Rounded.PlayCircle) { ReglagesLecture() }
                                 Section("Écouteurs", Icons.Rounded.Headphones) { Ecouteurs() }
                             }
-                            1 -> Section("Émissions", Icons.Rounded.Podcasts) { Emissions() }
+                            1 -> {
+                                Section("Émissions", Icons.Rounded.Podcasts) { Emissions() }
+                                // sans clé compilée (édition publique) : chacun peut saisir la sienne, facultative
+                                if (BuildConfig.RADIO_FRANCE.isBlank()) Section("Radio France", Icons.Rounded.Key) { CleRadioFrance() }
+                            }
                             2 -> {
                                 Section("Économie d'énergie", Icons.Rounded.BatteryChargingFull) { EconomieEnergie() }
                                 Section("Diarisation", Icons.Rounded.GraphicEq) { ChoixDiarisation() }
@@ -243,7 +248,7 @@ class ReglagesActivity : ComponentActivity() {
                             }
                             3 -> Section("Intelligence artificielle", Icons.Rounded.AutoAwesome) { ChoixIA() }
                             else -> {
-                                Section("Dossier partagé", Icons.Rounded.Cloud) { DossierPartage() }
+                                if (Fonctions.partage(c)) Section("Dossier partagé", Icons.Rounded.Cloud) { DossierPartage() }
                                 if (Partage.actif(c)) Section("Sauvegarde du téléphone", Icons.Rounded.Cloud) { SauvegardeTelephone() }
                                 Section("Stockage", Icons.Rounded.Storage) {
                                     Stockage()
@@ -457,7 +462,8 @@ class ReglagesActivity : ComponentActivity() {
                 signaler()
             })
             Aide(
-                "Écouteurs Huawei : application AI Life › tes écouteurs › Gestes › Double appui › « Piste suivante ». " +
+                (if (Edition.publique) "Sur la plupart des écouteurs, le double appui se règle dans l'application du fabricant (geste « Piste suivante »). "
+                else "Écouteurs Huawei : application AI Life › tes écouteurs › Gestes › Double appui › « Piste suivante ». ") +
                     "L'autre touche garde son rôle : suivante avance de 30 s, précédente recule de 15 s.",
                 Modifier.padding(top = 6.dp),
             )
@@ -553,6 +559,99 @@ class ReglagesActivity : ComponentActivity() {
             Column(Modifier.weight(1f).padding(top = 12.dp)) {
                 Titre(titre)
                 Aide(aide, Modifier.padding(top = 2.dp))
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- fonctions (édition publique)
+
+    /** Les grandes fonctions choisies dans l'assistant : une case décochée retire ses écrans, sans rien effacer. */
+    @Composable
+    @NonSkippableComposable
+    private fun FonctionsChoisies() {
+        rafraichi.version
+        Carte {
+            CaseACocher(
+                "Séparer les voix et transcrire",
+                "Sur le téléphone, sans connexion. Modèles à installer une fois en Wi-Fi : environ 1,1 Go.",
+                Fonctions.transcription(c),
+            ) { Fonctions.changerTranscription(c, it) }
+            CaseACocher(
+                "Intelligence artificielle",
+                "Résumés, articles, questions sur l'épisode. Réglages dans l'onglet IA.",
+                ReglagesIA.active(c),
+            ) { ReglagesIA.changerActive(c, it) }
+            CaseACocher(
+                "Personnes suivies",
+                "Retrouver les émissions où une personne parle. Onglet de l'accueil.",
+                Fonctions.personnes(c),
+            ) { Fonctions.changerPersonnes(c, it) }
+            CaseACocher(
+                "Dossier partagé",
+                "Pour qui a son propre serveur : calculs et voix communs à plusieurs machines. Onglet Stockage.",
+                Fonctions.partage(c),
+            ) { Fonctions.changerPartage(c, it) }
+        }
+        Aide("Décocher une fonction la retire des écrans ; tes remarques, textes et voix sont conservés.", Modifier.padding(top = 8.dp))
+    }
+
+    /**
+     * Clé de l'API ouverte de Radio France, facultative : les émissions de Radio France se trouvent déjà par la
+     * recherche ordinaire (flux RSS publics). La clé ajoute les chaînes, les invités de chaque épisode et la
+     * recherche des personnes suivies sur Radio France. Chiffrée dans le coffre Android.
+     */
+    @Composable
+    @NonSkippableComposable
+    private fun CleRadioFrance() {
+        rafraichi.version
+        var saisie by remember { mutableStateOf("") }
+        Carte {
+            Aide(
+                "Facultatif. Sans clé, les émissions de Radio France se trouvent par la recherche, comme les autres podcasts. " +
+                    "Avec ta propre clé (gratuite), PodNotes ajoute les chaînes, les invités de chaque épisode (utile pour nommer " +
+                    "les voix) et la recherche des personnes suivies sur Radio France.",
+            )
+            if (RadioFrance.cleSaisie()) {
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.CheckCircle, null, tint = Couleurs.Vert, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Clé enregistrée", fontSize = 13.5.sp, color = Couleurs.Vert, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        RadioFrance.changerCle(c, "")
+                        signaler()
+                    }) { Text("Effacer", color = Couleurs.Rouge, fontSize = 13.sp) }
+                }
+            } else {
+                OutlinedTextField(
+                    value = saisie,
+                    onValueChange = { saisie = it.trim() },
+                    placeholder = { Text("ta clé de l'API Radio France") },
+                    leadingIcon = { Icon(Icons.Rounded.Key, null) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(autoCorrect = false, imeAction = ImeAction.Done),
+                    shape = MaterialTheme.shapes.small,
+                    colors = champCouleurs(),
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                )
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        onClick = {
+                            RadioFrance.changerCle(c, saisie)
+                            saisie = ""
+                            annoncer("Clé Radio France enregistrée")
+                            signaler()
+                        },
+                        enabled = saisie.length >= 8,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Couleurs.Bord2),
+                    ) { Text("Enregistrer", fontSize = 13.sp, color = Couleurs.Texte) }
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = {
+                        runCatching {
+                            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://developers.radiofrance.fr/")))
+                        }
+                    }) { Text("Demander une clé", color = Couleurs.Accent, fontSize = 13.sp) }
+                }
             }
         }
     }
@@ -723,12 +822,15 @@ class ReglagesActivity : ComponentActivity() {
     }
 
     private fun installer(modeles: List<Modele>) {
-        for (m in modeles) {
-            Modeles.telecharger(this, m) { ok ->
-                if (isDestroyed) return@telecharger
-                if (!ok) annoncer("Échec : ${m.nom}")
-                signaler()
+        Reseau.confirmerTelechargement(this, "Modèles de diarisation", modeles.sumOf { it.octets }) {
+            for (m in modeles) {
+                Modeles.telecharger(this, m) { ok ->
+                    if (isDestroyed) return@telecharger
+                    if (!ok) annoncer("Échec : ${m.nom}")
+                    signaler()
+                }
             }
+            signaler()
         }
         signaler()
     }
@@ -738,7 +840,7 @@ class ReglagesActivity : ComponentActivity() {
     private fun ChoixDiarisation() {
         rafraichi.version
         Aide(
-            "Choisis un profil. La précision vient des mesures faites sur le serveur ; " +
+            "Choisis un profil. La précision vient de mesures faites " + (if (Edition.publique) "sur des émissions de référence ; " else "sur le serveur ; ") +
                 "la vitesse s'affiche dès que ce téléphone a diarisé une partie avec ces modèles.",
             Modifier.padding(bottom = 12.dp), 12.5f,
         )
@@ -1010,9 +1112,12 @@ class ReglagesActivity : ComponentActivity() {
             surClic = {
                 Reglages.choisirAsr(c, m.id)
                 if (!installe && !enCours) {
-                    Modeles.telechargerAsr(c, m) { ok ->
-                        if (isDestroyed) return@telechargerAsr
-                        if (!ok) annoncer("Échec : ${m.nom}")
+                    Reseau.confirmerTelechargement(this, m.nom, m.octets) {
+                        Modeles.telechargerAsr(c, m) { ok ->
+                            if (isDestroyed) return@telechargerAsr
+                            if (!ok) annoncer("Échec : ${m.nom}")
+                            signaler()
+                        }
                         signaler()
                     }
                 }
@@ -1205,10 +1310,12 @@ class ReglagesActivity : ComponentActivity() {
     /** Plusieurs Go : on ne télécharge jamais sans le bouton, et le choix seul n'installe rien. */
     private fun installerIA(m: ModeleIA) {
         // installer un modèle, c'est aussi le choisir : c'est ce qu'on attend en appuyant sur le bouton
-        ReglagesIA.choisirModele(this, m)
-        ModelesIA.telecharger(this, m)
-        annoncer("Téléchargement de ${m.nom} lancé : il continue même écran éteint, suivi dans les notifications.")
-        signaler()
+        Reseau.confirmerTelechargement(this, m.nom, m.octets) {
+            ReglagesIA.choisirModele(this, m)
+            ModelesIA.telecharger(this, m)
+            annoncer("Téléchargement de ${m.nom} lancé : il continue même écran éteint, suivi dans les notifications.")
+            signaler()
+        }
     }
 
     @OptIn(ExperimentalFoundationApi::class)
@@ -1484,7 +1591,7 @@ class ReglagesActivity : ComponentActivity() {
             )
             Aide(
                 "Plus bas : davantage de voix distinctes. Plus haut : les voix proches sont fusionnées. " +
-                    "0,80 a donné le meilleur accord sur le serveur.",
+                    "0,80 a donné le meilleur accord " + (if (Edition.publique) "lors des essais." else "sur le serveur."),
             )
             TextButton(
                 onClick = {
@@ -1731,13 +1838,16 @@ class ReglagesActivity : ComponentActivity() {
         var cle by remember { mutableStateOf(Partage.cle(c)) }
         var essai by remember { mutableStateOf<String?>(null) }
         var enCours by remember { mutableStateOf(false) }
+        // la clé est chiffrée (1.8) : enregistrée au bouton « Vérifier » et en quittant l'écran, pas à chaque touche
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            onDispose { if (adresse != Partage.adresse(c) || cle != Partage.cle(c)) Partage.changer(c, adresse, cle) }
+        }
         Carte {
             Titre("Adresse du serveur")
             OutlinedTextField(
                 value = adresse,
                 onValueChange = {
                     adresse = it.trim()
-                    Partage.changer(c, adresse, cle)
                     essai = null
                 },
                 placeholder = { Text("https://mon-serveur.exemple") },
@@ -1753,7 +1863,6 @@ class ReglagesActivity : ComponentActivity() {
                 value = cle,
                 onValueChange = {
                     cle = it.trim()
-                    Partage.changer(c, adresse, cle)
                     essai = null
                 },
                 placeholder = { Text("la clé d'écriture du dossier") },
@@ -1767,6 +1876,7 @@ class ReglagesActivity : ComponentActivity() {
             Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(
                     onClick = {
+                        Partage.changer(c, adresse, cle)
                         enCours = true
                         essai = null
                         Thread {
@@ -1797,18 +1907,23 @@ class ReglagesActivity : ComponentActivity() {
         }
         if (Partage.actif(c)) {
             CarteInterrupteur(
-                "Déposer mes calculs", "Les voix, le texte et les noms calculés ici repartent sur le NAS pour le PC et le serveur.",
+                "Déposer mes calculs",
+                if (Edition.publique) "Les voix, le texte et les noms calculés ici repartent dans le dossier partagé, pour tes autres machines."
+                else "Les voix, le texte et les noms calculés ici repartent sur le NAS pour le PC et le serveur.",
                 Partage.deposer(c), Modifier.padding(top = 8.dp),
             ) { Partage.changerDepot(c, it) }
             if (Partage.deposer(c)) {
                 CarteInterrupteur(
-                    "Envoyer aussi les MP3", "Seulement en Wi-Fi, et seulement si le NAS n'a pas déjà l'épisode.",
+                    "Envoyer aussi les MP3", "Seulement en Wi-Fi, et seulement si le dossier partagé n'a pas déjà l'épisode.",
                     Partage.deposerMp3(c), Modifier.padding(top = 8.dp),
                 ) { Partage.changerDepotMp3(c, it) }
             }
         }
         Aide(
-            "Vide : PodNotes fonctionne comme avant, chaque épisode est pris dans son flux RSS et calculé ici. " +
+            if (Edition.publique) "Facultatif, pour qui a son propre serveur (NAS, PC toujours allumé) : voir le mode d'emploi sur GitHub. " +
+                "Vide : chaque épisode est pris dans son flux RSS et calculé ici, rien n'est envoyé. Renseigné : un calcul déjà fait " +
+                "sur une autre machine est récupéré au lieu d'être refait, et ce qui est calculé ici y est déposé."
+            else "Vide : PodNotes fonctionne comme avant, chaque épisode est pris dans son flux RSS et calculé ici. " +
                 "Renseigné : l'épisode vient du NAS quand il y est, un calcul déjà fait sur le PC ou le serveur est " +
                 "récupéré au lieu d'être refait, et ce qui est calculé ici y est déposé. Hors de la maison, il faut Tailscale.",
             Modifier.padding(top = 10.dp),

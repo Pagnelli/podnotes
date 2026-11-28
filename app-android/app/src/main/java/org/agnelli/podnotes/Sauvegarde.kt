@@ -63,7 +63,7 @@ object Sauvegarde {
         prefs.put("partage", JSONObject()
             .put("adresse", JSONObject().put("t", "s").put("v", pa.getString("adresse", "")))
             .put("deposer", JSONObject().put("t", "b").put("v", pa.getBoolean("deposer", true)))
-            .put("deposerMp3", JSONObject().put("t", "b").put("v", pa.getBoolean("deposerMp3", true))))
+            .put("deposerMp3", JSONObject().put("t", "b").put("v", Partage.deposerMp3(c))))
         o.put("reglages", prefs)
         val fichiers = JSONObject()
         for (nom in FICHIERS) File(c.filesDir, nom).takeIf { it.isFile }?.let { fichiers.put(nom, it.readText()) }

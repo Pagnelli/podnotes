@@ -333,6 +333,8 @@ class PlayerActivity : ComponentActivity() {
         val anonymes = QuiParle.anonymes(this, ep.guid, r)
         if (anonymes.isEmpty()) return
         if (automatique && Propositions.dejaTente(this, ep.guid, anonymes)) return
+        // édition publique : d'elle-même seulement sur le téléphone ; un fournisseur en ligne attend le bouton
+        if (automatique && Edition.publique && ReglagesIA.fournisseur(this) != Fournisseur.LOCAL) return
         val t = TacheIA.Locuteurs(ep.guid)
         if (IA.enAttente(t)) return
         IA.demander(this, t)
@@ -480,8 +482,11 @@ class PlayerActivity : ComponentActivity() {
                     Lecteur()
                 }
                 Spacer(Modifier.height(22.dp))
-                TuileCalcul(repliCalcul)
-                TuileLocuteurs(repliLoc)
+                // « notes seules » (édition publique) : pas de calcul proposé, sauf résultat déjà là (dossier partagé)
+                if (Fonctions.transcription(this@PlayerActivity) || resultat != null) {
+                    TuileCalcul(repliCalcul)
+                    TuileLocuteurs(repliLoc)
+                }
                 TuileIA(repliIA)
                 SectionRemarques(repliNotes)
             }
@@ -867,8 +872,11 @@ class PlayerActivity : ComponentActivity() {
                     if (Modeles.asrInstalle(this, asr)) {
                         DiarisationService.transcrire(this, ep.guid)
                     } else {
-                        transcrireApresInstallation = true
-                        installerAsr(asr)
+                        Reseau.confirmerTelechargement(this, asr.nom, asr.octets) {
+                            transcrireApresInstallation = true
+                            installerAsr(asr)
+                            signaler()
+                        }
                     }
                     signaler()
                 }
@@ -1545,13 +1553,18 @@ class PlayerActivity : ComponentActivity() {
         val asr = Modeles.asrParId(Reglages.asr(this))
         val asrManquant = Reglages.transcrire(this) && !Modeles.asrInstalle(this, asr)
         if (manquants.isNotEmpty() || asrManquant) {
-            lancerApresInstallation = true
-            for (m in manquants) {
-                Modeles.telecharger(this, m) { ok ->
-                    if (!ok && !isDestroyed) Toast.makeText(this, "Échec du téléchargement : ${m.nom}", Toast.LENGTH_LONG).show()
+            val octets = manquants.sumOf { it.octets } + (if (asrManquant) asr.octets else 0L)
+            // édition publique : taille et avertissement en données mobiles avant de télécharger
+            Reseau.confirmerTelechargement(this, "Modèles de diarisation et de transcription", octets) {
+                lancerApresInstallation = true
+                for (m in manquants) {
+                    Modeles.telecharger(this, m) { ok ->
+                        if (!ok && !isDestroyed) Toast.makeText(this, "Échec du téléchargement : ${m.nom}", Toast.LENGTH_LONG).show()
+                    }
                 }
+                if (asrManquant) installerAsr(asr)
+                signaler()
             }
-            if (asrManquant) installerAsr(asr)
         } else {
             DiarisationService.lancer(this, ep.guid)
         }

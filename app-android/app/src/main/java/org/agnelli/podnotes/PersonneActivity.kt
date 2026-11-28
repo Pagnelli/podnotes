@@ -106,8 +106,8 @@ class PersonneActivity : ComponentActivity() {
                 if (liste.isEmpty()) {
                     item {
                         TexteDiscret(
-                            if (recherche) "Recherche en cours sur Radio France, dans tes émissions et dans les autres podcasts…"
-                            else "Aucune apparition ces derniers jours. Le serveur cherche chaque matin ; touche ↻ pour chercher maintenant.",
+                            if (recherche) "Recherche en cours " + (if (RadioFrance.disponible()) "sur Radio France, " else "") + "dans tes émissions et dans les autres podcasts…"
+                            else "Aucune apparition ces derniers jours. " + (if (Edition.publique) "PodNotes cherche toutes les 6 heures au plus" else "Le serveur cherche chaque matin") + " ; touche ↻ pour chercher maintenant.",
                             taille = 14.sp, couleur = Couleurs.Attenue, modifier = Modifier.padding(top = 12.dp),
                         )
                     }

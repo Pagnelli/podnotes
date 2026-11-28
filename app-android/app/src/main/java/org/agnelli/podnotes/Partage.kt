@@ -33,17 +33,39 @@ object Partage {
     private fun p(c: Context) = c.getSharedPreferences(P, Context.MODE_PRIVATE)
 
     fun adresse(c: Context): String = p(c).getString("adresse", "")!!.trim().trimEnd('/')
-    fun cle(c: Context): String = p(c).getString("cle", "")!!.trim()
+    @Volatile private var cleLue: String? = null
+
+    /**
+     * Clé d'accès chiffrée dans le coffre Android (1.8), comme les clés d'API ; une clé laissée en clair par
+     * une version précédente y est rangée à la première lecture, puis effacée des réglages — seulement
+     * après relecture réussie : un coffre en panne ne fait jamais perdre la clé.
+     */
+    fun cle(c: Context): String {
+        cleLue?.let { return it }
+        val ancienne = p(c).getString("cle", "")!!.trim()
+        if (ancienne.isNotEmpty()) {
+            runCatching { Cles.ecrire(c, "partage", ancienne) }
+            if (Cles.lire(c, "partage") == ancienne) p(c).edit().remove("cle").apply()
+            return ancienne.also { cleLue = it }
+        }
+        return (Cles.lire(c, "partage") ?: "").also { cleLue = it }
+    }
+
     fun actif(c: Context) = adresse(c).isNotBlank() && cle(c).isNotBlank()
 
     /** Déposer sur le NAS les calculs faits ici (et les voix apprises). */
     fun deposer(c: Context) = p(c).getBoolean("deposer", true)
 
     /** Envoyer aussi les MP3 que le NAS n'a pas — en Wi-Fi seulement, ils pèsent des dizaines de Mo. */
-    fun deposerMp3(c: Context) = p(c).getBoolean("deposerMp3", true)
+    fun deposerMp3(c: Context) = p(c).getBoolean("deposerMp3", !Edition.publique)
 
     fun changer(c: Context, adresse: String, cle: String) {
-        p(c).edit().putString("adresse", adresse.trim().trimEnd('/')).putString("cle", cle.trim()).apply()
+        val v = cle.trim()
+        val chiffree = runCatching { Cles.ecrire(c, "partage", v) }.isSuccess && (v.isEmpty() || Cles.lire(c, "partage") == v)
+        // coffre en panne : la clé reste dans les réglages, comme avant la 1.8
+        p(c).edit().putString("adresse", adresse.trim().trimEnd('/'))
+            .apply { if (chiffree) remove("cle") else putString("cle", v) }.apply()
+        cleLue = v
         index = null
     }
 

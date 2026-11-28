@@ -110,6 +110,8 @@ class AccueilActivity : ComponentActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        // édition publique : l'assistant du premier lancement (fonctions, suggestions, modèles, autorisations)
+        if (!Fonctions.assistantFait(this)) startActivity(Intent(this, AssistantActivity::class.java))
         ecran { Accueil() }
         rafraichirTout()
         verifierMiseAJour()
@@ -136,7 +138,8 @@ class AccueilActivity : ComponentActivity() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             demandes.add(Manifest.permission.RECORD_AUDIO)
         }
-        if (demandes.isNotEmpty()) requestPermissions(demandes.toTypedArray(), 1)
+        // édition publique : l'assistant explique d'abord à quoi servent ces autorisations, puis les demande
+        if (demandes.isNotEmpty() && !Edition.publique) requestPermissions(demandes.toTypedArray(), 1)
     }
 
     override fun onResume() {
@@ -228,12 +231,15 @@ class AccueilActivity : ComponentActivity() {
                 key(v) { CarteNettoyage() }
                 key(v) { CarteReprendre() }
                 Spacer(Modifier.height(6.dp))
+                // « Personnes suivies » décochée (édition publique) : l'onglet disparaît ; onglet = 0, 1 ou 2, quel que soit l'ordre affiché
+                val ids = listOfNotNull(0, 1.takeIf { Fonctions.personnes(this@AccueilActivity) }, 2)
+                if (onglet !in ids) onglet = 0
                 TabRow(
-                    selectedTabIndex = onglet,
+                    selectedTabIndex = ids.indexOf(onglet).coerceAtLeast(0),
                     containerColor = Couleurs.Fond,
                     contentColor = Couleurs.Texte,
                     indicator = { pos ->
-                        TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(pos[onglet]), width = 64.dp, color = Couleurs.Accent)
+                        TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(pos[ids.indexOf(onglet).coerceAtLeast(0)]), width = 64.dp, color = Couleurs.Accent)
                     },
                     divider = { Separateur() },
                 ) {
@@ -242,6 +248,7 @@ class AccueilActivity : ComponentActivity() {
                         "Personnes suivies" to Icons.Rounded.Groups,
                         "Historique" to Icons.Rounded.History,
                     ).forEachIndexed { i, (nom, ic) ->
+                        if (i !in ids) return@forEachIndexed
                         Tab(
                             selected = onglet == i, onClick = { onglet = i },
                             text = { Text(nom, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
@@ -395,6 +402,7 @@ class AccueilActivity : ComponentActivity() {
     @NonSkippableComposable
     private fun CartePersonnes() {
         val c = LocalContext.current
+        if (!Fonctions.personnes(c)) return
         val l = Personnes.nouvelles(c)
         if (l.isEmpty()) return
         Surface(
@@ -447,7 +455,8 @@ class AccueilActivity : ComponentActivity() {
         if (suivies.isEmpty()) {
             TexteDiscret(
                 "Suis une personne pour retrouver toutes les émissions où elle parle ou dont elle est le sujet : " +
-                    "Radio France, tes abonnements, et les autres podcasts. Exemple : Jean-Marc Jancovici.",
+                    (if (RadioFrance.disponible()) "Radio France, tes abonnements, et les autres podcasts. " else "tes abonnements et les autres podcasts. ") +
+                    "Exemple : Jean-Marc Jancovici.",
                 taille = 13.5.sp, couleur = Couleurs.Attenue, modifier = Modifier.padding(bottom = 12.dp),
             )
         }
@@ -517,7 +526,7 @@ class AccueilActivity : ComponentActivity() {
                     Text("Chercher maintenant", color = Couleurs.Clair)
                 }
             }
-            TexteDiscret(
+            if (!Edition.publique) TexteDiscret(
                 "Le serveur cherche aussi chaque matin et te prévient sur Discord.",
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp), taille = 11.5.sp,
             )
@@ -665,6 +674,8 @@ class AccueilActivity : ComponentActivity() {
         val toutes = Sources.TOUTES
         if (toutes.isEmpty()) {
             TexteDiscret("Aucune émission. Ajoute un flux RSS ou réactive une émission dans les réglages.", taille = 14.sp, couleur = Couleurs.Attenue)
+            if (Edition.publique) Suggestions()
+            BoutonRecherche()
             return
         }
         ColonneReordonnable(
@@ -679,16 +690,7 @@ class AccueilActivity : ComponentActivity() {
             "Appui long sur une émission puis glisse-la pour changer l'ordre.",
             modifier = Modifier.fillMaxWidth().padding(top = 10.dp), taille = 11.5.sp,
         )
-        androidx.compose.material3.OutlinedButton(
-            onClick = { startActivity(Intent(this, RechercheActivity::class.java)) },
-            shape = MaterialTheme.shapes.medium,
-            border = BorderStroke(1.dp, Couleurs.Bord2),
-            modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(48.dp),
-        ) {
-            Icon(Icons.Rounded.Search, null, tint = Couleurs.Accent, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Trouver d'autres podcasts", color = Couleurs.Clair)
-        }
+        BoutonRecherche()
         retrait?.let { s ->
             AlertDialog(
                 onDismissRequest = { retrait = null },
@@ -704,6 +706,43 @@ class AccueilActivity : ComponentActivity() {
                 dismissButton = { TextButton(onClick = { retrait = null }) { Text("Annuler") } },
                 containerColor = Couleurs.Surface2,
             )
+        }
+    }
+
+    @Composable
+    @NonSkippableComposable
+    private fun BoutonRecherche() {
+        androidx.compose.material3.OutlinedButton(
+            onClick = { startActivity(Intent(this, RechercheActivity::class.java)) },
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(1.dp, Couleurs.Bord2),
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(48.dp),
+        ) {
+            Icon(Icons.Rounded.Search, null, tint = Couleurs.Accent, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Trouver d'autres podcasts", color = Couleurs.Clair)
+        }
+    }
+
+    /** Édition publique, accueil vide : quelques émissions à ajouter d'un geste (rien n'est imposé). */
+    @Composable
+    @NonSkippableComposable
+    private fun Suggestions() {
+        val l = Sources.SUGGESTIONS
+        if (l.isEmpty()) return
+        TexteDiscret("Quelques suggestions pour commencer :", modifier = Modifier.padding(top = 14.dp, bottom = 6.dp), taille = 13.sp)
+        for (s in l) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(s.nom, style = MaterialTheme.typography.bodyLarge)
+                    Text(s.diffuseur, style = MaterialTheme.typography.bodySmall, color = Couleurs.Attenue)
+                }
+                TextButton(onClick = {
+                    Sources.suivre(this@AccueilActivity, s.id)
+                    Thread { runCatching { Catalogue.rafraichir(this@AccueilActivity, s) } }.start()
+                    signal?.invoke()
+                }) { Text("Ajouter", color = Couleurs.Accent) }
+            }
         }
     }
 

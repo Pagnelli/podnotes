@@ -61,7 +61,7 @@ object Sources {
         prefixe = Regex("^Les Experts\\s*:\\s*", RegexOption.IGNORE_CASE),
     )
 
-    private val ORIGINE = listOf(
+    private val CATALOGUE = listOf(
         EXPERTS,
         Source("c-ce-soir", "C ce soir", "France 5", "https://api.octopus.saooti.com/rss/playlist/502.rss"),
         Source("c-dans-l-air", "C dans l'air", "France 5", "https://api.octopus.saooti.com/rss/playlist/500.rss"),
@@ -72,9 +72,16 @@ object Sources {
             "https://radiofrance-podcast.net/podcast09/d4463877-caa3-4507-9399-f5eb00fde027/podcast_964b6996-12cb-45fb-8528-61c8188e6990.xml"
         ),
         Source("sismique", "Sismique", "Julien Devaureix", "https://feeds.acast.com/public/shows/9851446c-d9b9-47a2-99a9-26d0a4968cc3"),
-        // vidéos et podcasts de la mémoire d'le serveur, lus dans le dossier partagé (1.7)
-        Memoire.SOURCE,
     )
+
+    /**
+     * Émissions fournies d'origine. Maison : le catalogue, plus la mémoire du serveur lue dans le dossier partagé (1.7).
+     * Édition publique : aucune d'office ; le catalogue sert de suggestions à cocher (assistant, accueil vide).
+     */
+    private val ORIGINE = if (Edition.publique) CATALOGUE else CATALOGUE + Memoire.SOURCE
+
+    /** Suggestions de l'édition publique : émissions du catalogue pas encore suivies ni retirées. */
+    val SUGGESTIONS: List<Source> get() = CATALOGUE.filter { s -> (actives + retirees).none { it.id == s.id } }
 
     /**
      * Source invisible : les épisodes trouvés pour les personnes suivies, dans des émissions auxquelles on
@@ -82,7 +89,7 @@ object Sources {
      */
     val TROUVAILLES = Source("personnes-suivies", "Personnes suivies", "", "")
 
-    @Volatile private var actives: List<Source> = ORIGINE
+    @Volatile private var actives: List<Source> = if (Edition.publique) emptyList() else ORIGINE
     @Volatile private var retirees: List<Source> = emptyList()
     /** Émissions cochées « télécharger et transcrire sur le serveur » : id → jour où la case a été cochée. */
     @Volatile private var serveur: Map<String, String> = emptyMap()
@@ -114,15 +121,17 @@ object Sources {
                 }
             }
             fun source(id: String) = ORIGINE.firstOrNull { it.id == id } ?: perso[id]
-            val act = o.optJSONArray("actives")?.let { a -> (0 until a.length()).mapNotNull { source(a.getString(it)) } } ?: ORIGINE
+            val act = o.optJSONArray("actives")?.let { a -> (0 until a.length()).mapNotNull { source(a.getString(it)) } }
+                ?: if (Edition.publique) emptyList() else ORIGINE
             val ret = o.optJSONArray("retirees")?.let { a -> (0 until a.length()).mapNotNull { source(a.getString(it)) } } ?: emptyList()
             // émission d'origine apparue dans une version plus récente : ajoutée en fin de liste
-            val nouvelles = ORIGINE.filter { s -> act.none { it.id == s.id } && ret.none { it.id == s.id } }
+            // (pas dans l'édition publique : rien n'est imposé)
+            val nouvelles = if (Edition.publique) emptyList() else ORIGINE.filter { s -> act.none { it.id == s.id } && ret.none { it.id == s.id } }
             actives = act + nouvelles
             retirees = ret
             serveur = o.optJSONObject("serveur")?.let { m -> m.keys().asSequence().associateWith { m.getString(it) } } ?: emptyMap()
         } catch (e: Exception) {
-            actives = ORIGINE
+            actives = if (Edition.publique) emptyList() else ORIGINE
             retirees = emptyList()
         }
     }
@@ -189,6 +198,16 @@ object Sources {
     fun reactiver(c: Context, id: String) {
         val s = retirees.firstOrNull { it.id == id } ?: return
         retirees = retirees.filter { it.id != id }
+        actives = actives + s
+        sauver(c)
+    }
+
+    /** Suggestion cochée (édition publique) : l'émission du catalogue rejoint l'accueil. */
+    @Synchronized
+    fun suivre(c: Context, id: String) {
+        if (actives.any { it.id == id }) return
+        if (retirees.any { it.id == id }) return reactiver(c, id)
+        val s = CATALOGUE.firstOrNull { it.id == id } ?: return
         actives = actives + s
         sauver(c)
     }

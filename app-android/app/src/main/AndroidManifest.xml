@@ -41,6 +41,13 @@
             </intent-filter>
         </activity>
 
+        <!-- édition publique : assistant du premier lancement (1.8) -->
+        <activity
+            android:name=".AssistantActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode" />
+
         <activity
             android:name=".MainActivity"
             android:exported="false"

@@ -36,7 +36,23 @@ object RadioFrance {
         val description: String, val themes: List<String>, val episodes: Int, val dernier: Long,
     )
 
-    fun disponible() = BuildConfig.RADIO_FRANCE.isNotBlank()
+    /** Clé saisie par l'auditeur dans Réglages › Émissions (édition publique), chiffrée dans le coffre Android. */
+    @Volatile private var cleAuditeur: String = ""
+
+    fun chargerCle(c: Context) {
+        cleAuditeur = runCatching { Cles.lire(c, "radiofrance") }.getOrNull().orEmpty()
+    }
+
+    fun changerCle(c: Context, v: String) {
+        Cles.ecrire(c, "radiofrance", v)
+        cleAuditeur = v.trim()
+    }
+
+    fun cleSaisie(): Boolean = cleAuditeur.isNotBlank()
+
+    private fun cle(): String = BuildConfig.RADIO_FRANCE.ifBlank { cleAuditeur }
+
+    fun disponible() = cle().isNotBlank()
 
     fun requete(texte: String, variables: JSONObject = JSONObject()): JSONObject {
         if (!disponible()) throw IOException("clé Radio France absente de cette version")
@@ -46,7 +62,7 @@ object RadioFrance {
         cx.readTimeout = 60_000
         cx.requestMethod = "POST"
         cx.doOutput = true
-        cx.setRequestProperty("x-token", BuildConfig.RADIO_FRANCE)
+        cx.setRequestProperty("x-token", cle())
         cx.setRequestProperty("Content-Type", "application/json")
         cx.setRequestProperty("User-Agent", "PodNotes/${BuildConfig.VERSION_NAME} (Android)")
         try {

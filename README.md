@@ -9,10 +9,21 @@ L'application est en français et pensée d'abord pour les émissions de débat 
 
 **Pour l'utiliser : [mode d'emploi](MODE-D-EMPLOI.md).** Aucun serveur n'est nécessaire.
 
+## Installer
+
+1. Sur le téléphone, ouvrez la page des [Releases](https://github.com/Pagnelli/podnotes/releases) et téléchargez
+   le fichier `.apk` de la dernière version.
+2. Ouvrez le fichier. Android demande d'autoriser l'installation depuis le navigateur : acceptez pour cette fois.
+3. Au premier lancement, un assistant en trois écrans vous fait choisir les fonctions voulues.
+
+L'application vérifie ensuite elle-même, toutes les 6 heures au plus, si une nouvelle version est publiée.
+Les changements de chaque version sont dans le [journal des versions](CHANGELOG.md).
+
 ## Ce qu'elle fait
 
-- **Écoute** des podcasts par flux RSS, et des émissions de Radio France par leur API ouverte (clé à demander
-  à Radio France, facultative) ; recherche dans un annuaire d'émissions, abonnements, reprise de lecture.
+- **Écoute** des podcasts par flux RSS, Radio France compris ; recherche dans un annuaire d'émissions,
+  abonnements, reprise de lecture. Une clé personnelle de l'API ouverte de Radio France, facultative, ajoute les
+  chaînes, les invités de chaque épisode et la recherche des personnes suivies.
 - **Remarques horodatées** pendant l'écoute : écrites (dictée ou clavier) ou vocales (enregistrement conservé
   puis transcrit) ; recul possible (« ça portait sur ce qui a été dit il y a 15 s ») ; case « à retrouver sur
   YouTube » pour les séquences dont on veut la vidéo.
@@ -51,13 +62,18 @@ docker run --rm -v "$ANDROID_HOME":/sdk -e ANDROID_HOME=/sdk -v "$PWD/app-androi
   gradle:8.7-jdk17 gradle --no-daemon assembleDebug
 ```
 
-Trois fichiers facultatifs, **jamais versionnés**, sont lus dans `/keystore/` au moment de la compilation :
+Ce dépôt compile l'**édition publique** (`val editionPublique = true` dans `app-android/app/build.gradle.kts`) :
+nom d'application `org.agnelli.podnotes.libre`, assistant au premier lancement, réglages prudents, mises à jour
+lues dans les Releases de ce dépôt.
+
+Un seul fichier facultatif, **jamais versionné**, est lu dans `/keystore/` au moment de la compilation :
 
 | Fichier | Contenu | Sans lui |
 |---|---|---|
-| `keystore.properties` | `storeFile`, `storePassword`, `keyAlias`, `keyPassword` | pas de version signée « release » |
-| `radiofrance.properties` | `radiofrance=<votre clé de l'API ouverte de Radio France>` | les émissions de Radio France sont absentes |
-| `magasin.properties` | `magasin=<adresse d'un magasin d'applications privé>` | pas de vérification des mises à jour |
+| `keystore.properties` | `storeFile`, `storePassword`, `keyAlias`, `keyPassword` | APK « release » signé de la clé de débogage |
+
+L'édition publique n'embarque aucune clé : chacun saisit les siennes dans l'application (fournisseur d'IA en
+ligne, Radio France), où elles sont chiffrées dans le coffre d'Android.
 
 Les modèles (diarisation, transcription, IA locale) ne sont pas dans le dépôt : l'application les télécharge à
 la demande depuis Hugging Face (et depuis GitHub pour les empreintes TitaNet, publiées par sherpa-onnx).
@@ -79,9 +95,15 @@ dossier). Les modèles attendus dans `moteur/modeles/` sont listés en tête du 
 
 Sans serveur ni fournisseur d'IA en ligne, vos épisodes, vos notes et vos transcriptions restent sur le téléphone.
 Seules exceptions : la dictée des notes écrites passe par la reconnaissance vocale du téléphone (souvent un service
-en ligne), et l'option « Compléter avec Wikipédia » de l'IA envoie des mots-clés à fr.wikipedia.org. Les clés
-d'API saisies dans l'application sont chiffrées dans le coffre d'Android. Les empreintes de voix identifient des
-personnes : elles restent dans l'application et dans votre dossier partagé.
+en ligne), et l'option « Compléter avec Wikipédia » de l'IA, désactivée par défaut, envoie des mots-clés à
+fr.wikipedia.org. Les clés d'API et la clé du dossier partagé sont chiffrées dans le coffre d'Android.
+
+**Empreintes de voix.** Une empreinte de voix permet d'identifier une personne : c'est une donnée biométrique au
+sens du RGPD. Les empreintes restent dans l'application et, si vous en avez un, dans votre dossier partagé. Ne les
+publiez pas et ne les partagez pas sans l'accord des personnes concernées.
+
+**Droits des émissions.** Les émissions appartiennent à leurs auteurs et diffuseurs. Les transcriptions, extraits
+et exports sont destinés à votre usage privé ; leur diffusion publique peut exiger l'accord des ayants droit.
 
 ## Licence
 

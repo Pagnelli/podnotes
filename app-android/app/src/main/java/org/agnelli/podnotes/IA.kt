@@ -255,10 +255,10 @@ object ReglagesIA {
     fun choisirLongueur(c: Context, l: Longueur) = p(c).edit().putString("longueur", l.id).apply()
 
     /** Une réponse proposée dès qu'une remarque a son texte. */
-    fun reponseAuto(c: Context) = p(c).getBoolean("reponseAuto", true)
+    fun reponseAuto(c: Context) = p(c).getBoolean("reponseAuto", !Edition.publique)
     fun changerReponseAuto(c: Context, v: Boolean) = p(c).edit().putBoolean("reponseAuto", v).apply()
 
-    fun wikipedia(c: Context) = p(c).getBoolean("wikipedia", true)
+    fun wikipedia(c: Context) = p(c).getBoolean("wikipedia", !Edition.publique)
     fun changerWikipedia(c: Context, v: Boolean) = p(c).edit().putBoolean("wikipedia", v).apply()
 
     /** Vitesse mesurée sur ce téléphone : lecture et écriture en jetons par seconde. */
@@ -302,20 +302,25 @@ object Cles {
 
     private fun p(c: Context) = c.getSharedPreferences("cles", Context.MODE_PRIVATE)
 
-    fun ecrire(c: Context, f: Fournisseur, cle: String?) {
+    fun ecrire(c: Context, f: Fournisseur, cle: String?) = ecrire(c, f.id, cle)
+
+    fun lire(c: Context, f: Fournisseur): String? = lire(c, f.id)
+
+    /** Même coffre pour les autres clés : dossier partagé (« partage »), Radio France (« radiofrance »). */
+    fun ecrire(c: Context, nom: String, cle: String?) {
         val v = cle?.trim()
         if (v.isNullOrEmpty()) {
-            p(c).edit().remove(f.id).apply()
+            p(c).edit().remove(nom).apply()
             return
         }
         val chiffre = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, cleSecrete()) }
         val donnees = chiffre.doFinal(v.toByteArray())
         val tout = chiffre.iv + donnees
-        p(c).edit().putString(f.id, Base64.encodeToString(tout, Base64.NO_WRAP)).apply()
+        p(c).edit().putString(nom, Base64.encodeToString(tout, Base64.NO_WRAP)).commit()
     }
 
-    fun lire(c: Context, f: Fournisseur): String? = runCatching {
-        val tout = Base64.decode(p(c).getString(f.id, null) ?: return null, Base64.NO_WRAP)
+    fun lire(c: Context, nom: String): String? = runCatching {
+        val tout = Base64.decode(p(c).getString(nom, null) ?: return null, Base64.NO_WRAP)
         val chiffre = Cipher.getInstance("AES/GCM/NoPadding")
         chiffre.init(Cipher.DECRYPT_MODE, cleSecrete(), GCMParameterSpec(128, tout, 0, 12))
         String(chiffre.doFinal(tout, 12, tout.size - 12))

@@ -220,7 +220,8 @@ object Reglages {
     fun choisirAsr(c: Context, id: String) = p(c).edit().putString("asr", id).apply()
 
     /** Geste des écouteurs qui lance une remarque mains libres : "suivante", "precedente" ou "aucun". */
-    fun gesteEcouteurs(c: Context): String = p(c).getString("geste", "suivante")!!
+    // édition publique : désactivé tant que l'auditeur ne l'a pas choisi (la touche garde son rôle habituel)
+    fun gesteEcouteurs(c: Context): String = p(c).getString("geste", if (Edition.publique) "aucun" else "suivante")!!
     fun choisirGeste(c: Context, v: String) = p(c).edit().putString("geste", v).apply()
 
     /** Recul appliqué aux remarques dictées aux écouteurs, en ms. */
