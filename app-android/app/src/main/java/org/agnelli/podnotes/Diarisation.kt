@@ -47,6 +47,8 @@ class Resultat(
     val pubs: List<Pub>,
     /** Empreinte vocale moyenne de chaque voix récurrente, pour la mémoire des voix. */
     val empreintes: Map<Int, FloatArray> = emptyMap(),
+    /** Conférence (vidéos de la mémoire) : pas de publicité, une voix compte dès une minute de parole. */
+    val conference: Boolean = false,
 ) {
     val recurrentes get() = voix.filter { it.recurrente }.sortedByDescending { it.tempsS }
 
@@ -142,7 +144,11 @@ object Noms {
  * comédiens d'une pub deux ou trois minutes (ouverture et clôture comprises).
  */
 object Analyse {
-    fun voix(segs: List<SegmentLoc>, dureeMs: Int): List<Voix> {
+    /**
+     * conference : vidéos de la mémoire (débats, conférences) — chaque orateur parle d'un bloc puis s'en va ; il
+     * suffit alors d'une minute de parole pour compter (même règle que podnotes.py, 07/10/2026).
+     */
+    fun voix(segs: List<SegmentLoc>, dureeMs: Int, conference: Boolean = false): List<Voix> {
         val nbMinutes = maxOf(1, dureeMs / 60_000)
         val temps = HashMap<Int, Float>()
         val nb = HashMap<Int, Int>()
@@ -164,7 +170,8 @@ object Analyse {
         return temps.keys.map { loc ->
             val t = temps[loc] ?: 0f
             val m = minutes[loc]?.size ?: 0
-            Voix(loc, t, nb[loc] ?: 0, m, recurrente = t >= minTemps && m >= minMinutes && m.toFloat() / nbMinutes >= 0.15f)
+            Voix(loc, t, nb[loc] ?: 0, m,
+                recurrente = if (conference) t >= 60f else t >= minTemps && m >= minMinutes && m.toFloat() / nbMinutes >= 0.15f)
         }.sortedByDescending { it.tempsS }
     }
 
@@ -336,6 +343,7 @@ object Diarisation {
             .put("chargement_s", r.chargementS.toDouble()).put("diarisation_s", r.diarisationS.toDouble())
             .put("batterie_debut", r.batterieDebut).put("batterie_fin", r.batterieFin)
             .put("segments", segs).put("voix", voix).put("pubs", pubs).put("empreintes", empreintes)
+            .put("conference", r.conference)
     }
 
     private fun Resultat.debutS(ms: Int): Double = ms / 1000.0
@@ -360,8 +368,9 @@ object Diarisation {
             // voix et publicités recalculées à la lecture : une correction de l'analyse
             // profite aux diarisations déjà faites, sans relancer le calcul
             val dureeMs = (o.getDouble("duree_audio_s") * 1000).toInt()
-            val voix = Analyse.voix(segs, dureeMs)
-            val pubs = Analyse.pubs(segs, voix, dureeMs)
+            val conference = o.optBoolean("conference")
+            val voix = Analyse.voix(segs, dureeMs, conference)
+            val pubs = if (conference) emptyList() else Analyse.pubs(segs, voix, dureeMs)
             val empreintes = HashMap<Int, FloatArray>()
             o.optJSONObject("empreintes")?.let { e ->
                 e.keys().forEach { k ->
@@ -374,7 +383,7 @@ object Diarisation {
                 o.getDouble("seuil").toFloat(), o.getInt("coeurs"), o.getDouble("duree_audio_s").toFloat(),
                 o.getDouble("decodage_s").toFloat(), o.getDouble("chargement_s").toFloat(),
                 o.getDouble("diarisation_s").toFloat(), o.getInt("batterie_debut"), o.getInt("batterie_fin"),
-                segs, voix, pubs, empreintes
+                segs, voix, pubs, empreintes, conference
             )
         } catch (e: Exception) {
             null
@@ -630,7 +639,8 @@ class DiarisationService : Service() {
             val dureeMs = (pcm.size * 1000L / Audio.CADENCE).toInt()
             val segs = bruts.map { SegmentLoc((it.start * 1000).toInt(), (it.end * 1000).toInt(), it.speaker) }
                 .sortedBy { it.debutMs }
-            val voix = Analyse.voix(segs, dureeMs)
+            val conference = Memoire.estConference(Sources.parId(e.source))
+            val voix = Analyse.voix(segs, dureeMs, conference)
             val batterieFin = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
 
             // empreinte de chaque voix, pour la reconnaître dans d'autres épisodes
@@ -649,8 +659,8 @@ class DiarisationService : Service() {
                 dureeAudioS = dureeMs / 1000f,
                 decodageS = (t1 - t0) / 1000f, chargementS = (t2 - t1) / 1000f, diarisationS = (t3 - t2) / 1000f,
                 batterieDebut = bat0, batterieFin = batterieFin,
-                segments = segs, voix = voix, pubs = Analyse.pubs(segs, voix, dureeMs),
-                empreintes = empreintes,
+                segments = segs, voix = voix, pubs = if (conference) emptyList() else Analyse.pubs(segs, voix, dureeMs),
+                empreintes = empreintes, conference = conference,
             )
             Diarisation.sauver(this, r)
             // la pub finale est peut-être connue désormais : le seuil « terminé » change

@@ -131,15 +131,33 @@ class Afficheur:
 # ---------------------------------------------------------------- audio
 
 def decoder16k(chemin):
-    """Audio.decoder16k : mono, 16 kHz, flottants."""
+    """Audio.decoder16k : mono, 16 kHz, flottants.
+
+    Une trame illisible est sautée au lieu de faire échouer tout l'épisode : les « Billets
+    politiques » arrivent depuis le 03/11/2026 avec une trame abîmée vers 30 s, que ffmpeg tolère
+    mais qui arrêtait net le décodage. Au-delà de 2 % de trames perdues, le fichier est jugé
+    mauvais et on abandonne, comme avant."""
     morceaux = []
+    lues = perdues = 0
     with av.open(chemin) as f:
+        flux = f.streams.audio[0]
         rs = av.AudioResampler(format='flt', layout='mono', rate=CADENCE)
-        for trame in f.decode(f.streams.audio[0]):
-            for t in rs.resample(trame):
-                morceaux.append(t.to_ndarray().reshape(-1))
+        for paquet in f.demux(flux):
+            try:
+                trames = paquet.decode()
+            except av.error.InvalidDataError:
+                perdues += 1
+                continue
+            for trame in trames:
+                lues += 1
+                for t in rs.resample(trame):
+                    morceaux.append(t.to_ndarray().reshape(-1))
         for t in rs.resample(None):
             morceaux.append(t.to_ndarray().reshape(-1))
+    if perdues:
+        if perdues > max(5, 0.02 * (lues + perdues)):
+            raise ValueError(f'{perdues} trames illisibles sur {lues + perdues} : MP3 trop abîmé')
+        print(f'  {perdues} trame(s) illisible(s) sautée(s)', flush=True)
     return np.concatenate(morceaux).astype(np.float32) if morceaux else np.zeros(0, np.float32)
 
 
@@ -153,8 +171,11 @@ def sha256(chemin):
 
 # ---------------------------------------------------------------- analyse (Diarisation.kt, objet Analyse)
 
-def analyse_voix(segs, duree_ms):
-    """Analyse.voix : une voix est récurrente si elle se fait entendre dans assez de minutes distinctes."""
+def analyse_voix(segs, duree_ms, conference=False):
+    """Analyse.voix : une voix est récurrente si elle se fait entendre dans assez de minutes distinctes.
+
+    En conférence (débat, vidéo de la mémoire), chaque orateur parle en un bloc puis s'en va : il suffit alors qu'une
+    voix parle une minute en tout pour compter, et pouvoir être nommée."""
     nb_minutes = max(1, duree_ms // 60_000)
     temps, nb, minutes = {}, {}, {}
     for d, f, loc in segs:
@@ -171,7 +192,7 @@ def analyse_voix(segs, duree_ms):
     for loc, t in temps.items():
         m = len(minutes.get(loc, ()))
         out.append({'loc': loc, 'temps_s': round(t, 2), 'nb': nb[loc], 'minutes': m,
-                    'recurrente': t >= min_temps and m >= min_minutes and m / nb_minutes >= 0.15})
+                    'recurrente': t >= 60 if conference else (t >= min_temps and m >= min_minutes and m / nb_minutes >= 0.15)})
     return sorted(out, key=lambda v: -v['temps_s'])
 
 
@@ -201,6 +222,18 @@ def analyse_pubs(segs, voix, duree_ms):
             clore()
     clore()
     return out
+
+
+def est_conference(ep, racine):
+    """Vidéos de la mémoire, ou émission marquée "pubs": false dans emissions.json : pas de publicité insérée.
+
+    La détection de publicité (voix non récurrente plus de 45 s d'affilée) prenait les candidats des Assises de
+    l'Afer pour de la pub et sautait leurs interventions (07/10/2026) : elle n'a de sens que pour les émissions
+    quotidiennes, où présentateurs et invités parlent du début à la fin."""
+    if ep.get('emission') == 'Mémoire' or ep.get('emission_id') == 'memoire':
+        return True
+    em = (lire_json(os.path.join(racine, 'emissions.json'), {}) or {}).get('emissions', [])
+    return any(e.get('nom') == ep.get('emission') and e.get('pubs') is False for e in em)
 
 
 def recurrentes(voix):
@@ -623,8 +656,9 @@ def _calculer(mp3, base, nom, coeurs, ecrivains, sans_texte, racine):
 
     bruts = sd.process(pcm, callback=suivi).sort_by_start_time()
     segs = sorted(([int(s.start * 1000), int(s.end * 1000), int(s.speaker)] for s in bruts), key=lambda s: s[0])
-    voix = analyse_voix(segs, duree_ms)
-    pubs = analyse_pubs(segs, voix, duree_ms)
+    conference = est_conference(ep, racine)
+    voix = analyse_voix(segs, duree_ms, conference)
+    pubs = [] if conference else analyse_pubs(segs, voix, duree_ms)
     duree['diarisation'] = round(time.monotonic() - t, 1)
     aff.fin_etape(f' · {len(recurrentes(voix))} voix · {len(pubs)} pub(s)')
 
@@ -644,7 +678,7 @@ def _calculer(mp3, base, nom, coeurs, ecrivains, sans_texte, racine):
         t = time.monotonic()
         os.makedirs(os.path.join(TRAVAIL, 'partiel'), exist_ok=True)
         partiel = os.path.join(TRAVAIL, 'partiel', f"{ep['code']}.json")
-        cle = hashlib.sha1(json.dumps([empreinte_fichier, ASR_ID, segs]).encode()).hexdigest()
+        cle = hashlib.sha1(json.dumps([empreinte_fichier, ASR_ID, segs, pubs]).encode()).hexdigest()
         phrases = transcrire(pcm, segs, voix, pubs, coeurs, ecrivains, partiel, cle, aff)
         duree['transcription'] = round(time.monotonic() - t, 1)
         aff.fin_etape(f' · {len(phrases)} morceaux de texte')
@@ -662,7 +696,8 @@ def _calculer(mp3, base, nom, coeurs, ecrivains, sans_texte, racine):
         'audio': {'fichier': os.path.basename(mp3), 'octets': octets, 'sha256': empreinte_fichier, 'duree_ms': duree_ms},
         'calcul': {'machine': MACHINE, 'outil': f'podnotes {VERSION}', 'date': maintenant_iso(),
                    'segmentation': SEG_ID, 'empreintes': EMB_ID, 'seuil': SEUIL,
-                   'transcription': None if sans_texte else ASR_ID, 'coeurs': coeurs, 'duree_s': duree},
+                   'transcription': None if sans_texte else ASR_ID, 'coeurs': coeurs, 'duree_s': duree,
+                   'profil': 'conference' if conference else 'emission'},
         'diarisation': {'segments': segs, 'voix': voix, 'pubs': pubs},
         'noms': {str(loc): {'nom': n, 'origine': 'memoire', 'ressemblance': round(s, 3)} for loc, (n, s) in reconnus.items()},
         'transcription': {'modele': None if sans_texte else ASR_ID, 'phrases': phrases},
@@ -853,8 +888,8 @@ def cmd_surveiller(a):
             base = base_de(m)
             if complet(base) or verrou_vivant(lire_json(base + '.calcul')):
                 continue
-            if echecs.get(m, 0) >= 2:
-                continue  # deux échecs : on n'y revient pas en boucle, l'erreur est dans le journal
+            if echecs.get(m, 0) >= 2 or os.path.exists(base + '.echec'):
+                continue  # deux échecs : on n'y revient pas en boucle (marqueur .echec, lu par le surveillant)
             if time.time() - os.path.getmtime(m) < 60 and not demande(m):
                 continue  # dépôt peut-être encore en cours (un MP3 demandé, lui, arrive d'un bloc)
             try:
@@ -862,6 +897,8 @@ def cmd_surveiller(a):
                 if etat == 'fait':
                     faits += 1
                     echecs.pop(m, None)
+                    if os.path.exists(base + '.echec') and complet(base):
+                        os.remove(base + '.echec')
                     notifier(a.notifier, base)
                     if not complet(base):   # résultat écrit mais sans texte : on ne recommence pas sans fin
                         echecs[m] = echecs.get(m, 0) + 1
@@ -869,6 +906,12 @@ def cmd_surveiller(a):
             except Exception as ex:
                 echecs[m] = echecs.get(m, 0) + 1
                 print(f'✘ {os.path.basename(m)} : {ex}', flush=True)
+                if echecs[m] >= 2:
+                    # Marqueur durable (04/11/2026) : survit au redémarrage, signale le fichier au
+                    # surveillant et laisse passer la file de la mémoire. L'effacer pour réessayer.
+                    ecrire_atomique(base + '.echec', json.dumps(
+                        {'date': maintenant_iso(), 'erreur': str(ex)[:500], 'machine': MACHINE},
+                        ensure_ascii=False))
             break  # reprendre la liste : un épisode prioritaire a pu arriver entre-temps
         if not faits:
             time.sleep(a.intervalle)

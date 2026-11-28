@@ -72,6 +72,8 @@ object Sources {
             "https://radiofrance-podcast.net/podcast09/d4463877-caa3-4507-9399-f5eb00fde027/podcast_964b6996-12cb-45fb-8528-61c8188e6990.xml"
         ),
         Source("sismique", "Sismique", "Julien Devaureix", "https://feeds.acast.com/public/shows/9851446c-d9b9-47a2-99a9-26d0a4968cc3"),
+        // vidéos et podcasts de la mémoire d'le serveur, lus dans le dossier partagé (1.7)
+        Memoire.SOURCE,
     )
 
     /**
@@ -145,6 +147,9 @@ object Sources {
     }
 
     fun parId(id: String?): Source = PARTOUT.firstOrNull { it.id == id } ?: EXPERTS
+
+    /** Contexte de l'application, pour les sources lues dans le dossier partagé (la mémoire). */
+    fun contexte(): Context? = app
 
     /** Case « télécharger et transcrire sur le serveur » : jour où elle a été cochée, ou null. */
     fun serveur(id: String): String? = serveur[id]
@@ -244,6 +249,7 @@ object Feed {
      */
     fun telecharger(src: Source, depuis: Long, minimum: Int = 0): FluxLu {
         if (src.type == RadioFrance.TYPE) return RadioFrance.episodes(src, maxOf(minimum, 20))
+        if (src.type == Memoire.TYPE) return Memoire.episodes(Sources.contexte() ?: throw IOException("application pas prête"))
         val brut = mutableListOf<Map<String, String>>()
         var retenus = 0
         var image: String? = null

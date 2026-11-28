@@ -149,7 +149,8 @@ class MainActivity : ComponentActivity() {
             if (etat.isNotEmpty()) {
                 TexteDiscret(etat, modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 6.dp))
             }
-            if (Partage.actif(this@MainActivity) && src.id != Sources.TROUVAILLES.id) CaseServeur(v)
+            // la mémoire est transcrite d'office par le serveur : pas de case à cocher
+            if (Partage.actif(this@MainActivity) && src.id != Sources.TROUVAILLES.id && src.type != Memoire.TYPE) CaseServeur(v)
             Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(tirer.nestedScrollConnection)) {
                 val jours = Feed.jours(episodes)
                 LazyColumn(

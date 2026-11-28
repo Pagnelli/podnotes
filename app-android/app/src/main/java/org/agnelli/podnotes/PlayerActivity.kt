@@ -918,7 +918,10 @@ class PlayerActivity : ComponentActivity() {
             val depuisNas = if (Partage.actif(this)) Partage.urlAudio(this, ep.guid) else null
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                Downloads.lancer(depuisNas ?: ep.url, f, ep.guid, if (depuisNas != null) Partage.entetes(this) else emptyMap()) { ok ->
+                // un fichier du dossier partagé (MP3 calculé, ou son de la mémoire) se télécharge avec la clé d'accès
+                val adresse = depuisNas ?: ep.url
+                val duNas = depuisNas != null || (Partage.actif(this) && adresse.startsWith(Partage.adresse(this) + "/"))
+                Downloads.lancer(adresse, f, ep.guid, if (duNas) Partage.entetes(this) else emptyMap()) { ok ->
                     if (isFinishing || isDestroyed) return@lancer
                     if (ok) {
                         lecteurVisible = true
@@ -1122,6 +1125,12 @@ class PlayerActivity : ComponentActivity() {
                 "Diarisation",
                 "En cours de calcul sur le serveur depuis ${heure(serveur!!.calculDepuis)}.\nLe résultat arrivera ici tout seul.",
                 null, bouton2 = "Calculer quand même sur ce téléphone", action2 = { lancerDiarisation() },
+            )
+            r == null && Memoire.estConference(src) -> Affichage(
+                "Diarisation",
+                "Le serveur transcrit d'office les vidéos de la mémoire, une à la fois, sans publicité à repérer. " +
+                    "Le texte et les voix arriveront ici tout seuls ; en attendant, l'épisode s'écoute et s'annote déjà.",
+                null, bouton2 = "Calculer plutôt sur ce téléphone", action2 = { lancerDiarisation() },
             )
             r == null && Partage.actif(this) && (serveur?.enAttente == true || Demandes.depuis(this, ep.guid) > 0) -> Affichage(
                 "Diarisation",

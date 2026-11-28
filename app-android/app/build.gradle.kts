@@ -35,8 +35,8 @@ android {
         applicationId = "org.agnelli.podnotes"
         minSdk = 26
         targetSdk = 34
-        versionCode = 22
-        versionName = "1.6"
+        versionCode = 23
+        versionName = "1.7"
         // le téléphone est un arm64 ; les autres architectures doubleraient l'APK pour rien
         ndk { abiFilters += "arm64-v8a" }
         // vide hors du serveur : la vérification des mises à jour est alors simplement désactivée

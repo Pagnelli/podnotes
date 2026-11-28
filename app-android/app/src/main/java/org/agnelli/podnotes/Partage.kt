@@ -231,6 +231,12 @@ object Partage {
 
     fun entree(c: Context, guid: String): Entree? = index(c)[code(guid)]
 
+    /** Les noms des fichiers d'un dossier du serveur (la mémoire s'y lit comme une émission). */
+    fun fichiers(c: Context, vararg chemin: String): List<String> = noms(c, url(c, *chemin) + "/").map { it.first }
+
+    /** Adresse d'un fichier du serveur ; à télécharger avec entetes() (clé d'accès). */
+    fun urlFichier(c: Context, vararg chemin: String): String = url(c, *chemin)
+
     /** Le MP3 du NAS, avec ses en-têtes, ou null : on retombe alors sur l'adresse du flux RSS. */
     fun urlAudio(c: Context, guid: String): String? =
         entree(c, guid)?.takeIf { it.mp3 }?.let { url(c, "emissions", it.emission, it.base + ".mp3") }
@@ -324,7 +330,9 @@ object Partage {
             SegmentLoc(s.getInt(0), s.getInt(1), s.getInt(2))
         }.sortedBy { it.debutMs }
         val dureeMs = o.getJSONObject("audio").getInt("duree_ms")
-        val voix = Analyse.voix(segs, dureeMs)
+        // calcul « conférence » du serveur (vidéos de la mémoire) : pas de publicité, voix comptées dès une minute
+        val conference = o.getJSONObject("calcul").optString("profil") == "conference" || Memoire.estConference(Sources.parId(e.source))
+        val voix = Analyse.voix(segs, dureeMs, conference)
         val empreintes = HashMap<Int, FloatArray>()
         val va = d.getJSONArray("voix")
         for (i in 0 until va.length()) {
@@ -340,7 +348,8 @@ object Partage {
             dureeAudioS = dureeMs / 1000f, decodageS = 0f, chargementS = 0f,
             diarisationS = calcul.optJSONObject("duree_s")?.optDouble("diarisation", 0.0)?.toFloat() ?: 0f,
             batterieDebut = 0, batterieFin = 0,
-            segments = segs, voix = voix, pubs = Analyse.pubs(segs, voix, dureeMs), empreintes = empreintes,
+            segments = segs, voix = voix, pubs = if (conference) emptyList() else Analyse.pubs(segs, voix, dureeMs),
+            empreintes = empreintes, conference = conference,
         )
         Diarisation.sauver(c, r)
         Noms.effacer(c, e.guid)
@@ -508,6 +517,8 @@ object Partage {
      * le MP3 lui-même, le calcule avant tout le reste, et le téléphone récupère le résultat.
      */
     fun demanderCalcul(c: Context, src: Source, e: Episode) {
+        // la mémoire est transcrite d'office par le serveur : surtout ne pas écraser sa fiche (adresse de la vidéo)
+        if (src.type == Memoire.TYPE) return
         val deja = entree(c, e.guid)
         val base = deja?.base ?: nomDeBase(src, e)
         val emission = deja?.emission ?: src.nom
